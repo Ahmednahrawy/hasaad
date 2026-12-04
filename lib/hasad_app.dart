@@ -8,6 +8,7 @@ import 'models/zakat_models.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/calculator_screen.dart';
 import 'screens/distribution_screen.dart';
+import 'screens/expenses_screen.dart';
 import 'screens/farm_management_screen.dart';
 import 'screens/fiqh_guide_screen.dart';
 import 'screens/receipt_screen.dart';
@@ -76,6 +77,7 @@ class HasadHome extends StatefulWidget {
 class _HasadHomeState extends State<HasadHome> {
   late final Future<_LoadedApp> _loadFuture;
   int _selectedTab = 0;
+  bool _showSettings = false;
 
   @override
   void initState() {
@@ -138,9 +140,7 @@ class _HasadHomeState extends State<HasadHome> {
 
   void _openReceipt(HarvestRecord record) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ReceiptScreen(record: record),
-      ),
+      MaterialPageRoute<void>(builder: (_) => ReceiptScreen(record: record)),
     );
   }
 
@@ -156,14 +156,21 @@ class _HasadHomeState extends State<HasadHome> {
   }
 
   void _openGuide() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const FiqhGuideScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const FiqhGuideScreen()));
   }
 
   void _selectTabFromDrawer(int index) {
     Navigator.of(context).pop();
-    setState(() => _selectedTab = index);
+    setState(() {
+      _showSettings = false;
+      _selectedTab = index;
+    });
+  }
+
+  void _openSettingsFromDrawer() {
+    Navigator.of(context).pop();
+    setState(() => _showSettings = true);
   }
 
   Future<void> _shareApp() async {
@@ -185,16 +192,14 @@ class _HasadHomeState extends State<HasadHome> {
     required String missingLinkMessage,
   }) async {
     if (url.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(missingLinkMessage)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(missingLinkMessage)));
       return;
     }
     final uri = Uri.tryParse(url);
     if (uri == null || !{'http', 'https'}.contains(uri.scheme)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرابط غير صالح.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('الرابط غير صالح.')));
       return;
     }
     try {
@@ -206,9 +211,8 @@ class _HasadHomeState extends State<HasadHome> {
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('تعذر فتح الرابط: $error')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('تعذر فتح الرابط: $error')));
     }
   }
 
@@ -233,9 +237,7 @@ class _HasadHomeState extends State<HasadHome> {
       if (!snapshot.hasData) {
         return const Material(
           color: hasadCanvas,
-          child: Center(
-            child: CircularProgressIndicator(color: hasadGreen),
-          ),
+          child: Center(child: CircularProgressIndicator(color: hasadGreen)),
         );
       }
 
@@ -258,16 +260,12 @@ class _HasadHomeState extends State<HasadHome> {
           settings: data.settings,
           onSettingsChanged: (settings) => _saveSettings(data, settings),
         ),
-        SettingsScreen(
-          settings: data.settings,
-          onSave: (settings) => _saveSettings(data, settings),
-        ),
-        FarmManagementScreen(
-          records: data.records,
+        ExpensesScreen(
           expenses: data.expenses,
           onSaveExpense: (expense) => _saveExpense(data, expense),
           onDeleteExpense: (id) => _deleteExpense(data, id),
         ),
+        FarmManagementScreen(records: data.records, expenses: data.expenses),
       ];
 
       return Scaffold(
@@ -299,7 +297,10 @@ class _HasadHomeState extends State<HasadHome> {
               icon: const Icon(Icons.menu_book_outlined),
             ),
             IconButton(
-              onPressed: () => setState(() => _selectedTab = 2),
+              onPressed: () => setState(() {
+                _showSettings = false;
+                _selectedTab = 2;
+              }),
               tooltip: 'تنبيهات المواسم',
               icon: const Icon(Icons.notifications_none),
             ),
@@ -347,6 +348,15 @@ class _HasadHomeState extends State<HasadHome> {
                   ),
                 const Divider(),
                 ListTile(
+                  leading: Icon(
+                    _showSettings ? Icons.person : Icons.person_outline,
+                  ),
+                  title: const Text('إعدادات الحساب والمزرعة'),
+                  selected: _showSettings,
+                  onTap: _openSettingsFromDrawer,
+                ),
+                const Divider(),
+                ListTile(
                   leading: const Icon(Icons.share_outlined),
                   title: const Text('مشاركة التطبيق'),
                   onTap: () async {
@@ -380,21 +390,30 @@ class _HasadHomeState extends State<HasadHome> {
             ),
           ),
         ),
-        body: IndexedStack(index: _selectedTab, children: tabs),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedTab,
-          onDestinationSelected: (index) =>
-              setState(() => _selectedTab = index),
-          destinations: _navigationItems
-              .map(
-                (item) => NavigationDestination(
-                  icon: Icon(item.icon),
-                  selectedIcon: Icon(item.selectedIcon),
-                  label: item.label,
-                ),
+        body: _showSettings
+            ? SettingsScreen(
+                settings: data.settings,
+                onSave: (settings) => _saveSettings(data, settings),
               )
-              .toList(),
-        ),
+            : IndexedStack(index: _selectedTab, children: tabs),
+        bottomNavigationBar: _showSettings
+            ? null
+            : NavigationBar(
+                selectedIndex: _selectedTab,
+                onDestinationSelected: (index) => setState(() {
+                  _showSettings = false;
+                  _selectedTab = index;
+                }),
+                destinations: _navigationItems
+                    .map(
+                      (item) => NavigationDestination(
+                        icon: Icon(item.icon),
+                        selectedIcon: Icon(item.selectedIcon),
+                        label: item.label,
+                      ),
+                    )
+                    .toList(),
+              ),
       );
     },
   );
@@ -431,14 +450,14 @@ const _navigationItems = [
     label: 'المواسم',
   ),
   _NavigationItem(
-    icon: Icons.person_outline,
-    selectedIcon: Icons.person,
-    label: 'الحساب',
+    icon: Icons.receipt_long_outlined,
+    selectedIcon: Icons.receipt_long,
+    label: 'المصروفات',
   ),
   _NavigationItem(
-    icon: Icons.account_balance_wallet_outlined,
-    selectedIcon: Icons.account_balance_wallet,
-    label: 'إدارة المزرعة',
+    icon: Icons.bar_chart_outlined,
+    selectedIcon: Icons.bar_chart,
+    label: 'التقارير',
   ),
 ];
 

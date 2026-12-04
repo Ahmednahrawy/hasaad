@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hasaad/hasad_app.dart';
 import 'package:hasaad/models/farm_finance.dart';
 import 'package:hasaad/models/zakat_models.dart';
+import 'package:hasaad/screens/expenses_screen.dart';
 import 'package:hasaad/screens/farm_management_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,9 +113,18 @@ void main() {
       expect(find.text('الحاسبة'), findsNWidgets(2));
       expect(find.text('محاصيلي'), findsNWidgets(2));
       expect(find.text('المواسم'), findsNWidgets(2));
-      expect(find.text('الحساب'), findsNWidgets(2));
-      expect(find.text('إدارة المزرعة'), findsNWidgets(2));
+      expect(find.text('المصروفات'), findsNWidgets(2));
+      expect(find.text('التقارير'), findsNWidgets(2));
+      expect(find.text('إعدادات الحساب والمزرعة'), findsOneWidget);
       expect(find.text('مشاركة التطبيق'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('تحديث التطبيق'),
+        250,
+        scrollable: find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byType(Scrollable),
+        ),
+      );
       expect(find.text('تحديث التطبيق'), findsOneWidget);
       expect(find.text('تبرع لـ شركتنا التقنية'), findsOneWidget);
 
@@ -127,14 +137,31 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Drawer),
-          matching: find.text('إدارة المزرعة'),
+          matching: find.text('التقارير'),
         ),
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('متابعة المصروفات والإيرادات وصافي العائد'),
+        find.text('ملخص إيرادات المحاصيل والمصروفات وصافي العائد'),
         findsOneWidget,
       );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('المصروفات'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('سجّل مصروفاتك وتابع إجماليها'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('فتح القائمة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إعدادات الحساب والمزرعة'));
+      await tester.pumpAndSettle();
+      expect(find.text('إعدادات الحساب والمزرعة'), findsOneWidget);
+      expect(find.text('الحساب'), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
     },
   );
 
@@ -187,9 +214,7 @@ void main() {
     expect(find.text('4 وحدة نقدية'), findsOneWidget);
   });
 
-  testWidgets('farm management calculates revenue and net return', (
-    tester,
-  ) async {
+  testWidgets('farm management reports revenue and net return', (tester) async {
     final record = HarvestRecord.create(
       crop: 'قمح',
       amount: 1000,
@@ -208,6 +233,34 @@ void main() {
       harvestedAt: DateTime(2026, 8, 16),
       salePricePerKg: 2,
     );
+    final expenses = [
+      FarmExpense.create(
+        category: FarmExpenseCategory.seeds,
+        nature: FarmExpenseNature.fixed,
+        amount: 250,
+        description: 'بذور',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FarmManagementScreen(
+            records: [record, secondRecord],
+            expenses: expenses,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('4000 وحدة نقدية'), findsOneWidget);
+    expect(find.text('3750 وحدة نقدية'), findsOneWidget);
+    expect(find.text('إضافة المصروف'), findsNothing);
+    expect(find.byKey(const ValueKey('farm-expense-amount')), findsNothing);
+  });
+
+  testWidgets('expenses screen adds and deletes expenses', (tester) async {
     final expenses = <FarmExpense>[];
     late StateSetter updateHarness;
 
@@ -217,8 +270,7 @@ void main() {
           builder: (context, setState) {
             updateHarness = setState;
             return Scaffold(
-              body: FarmManagementScreen(
-                records: [record, secondRecord],
+              body: ExpensesScreen(
                 expenses: expenses,
                 onSaveExpense: (expense) async {
                   updateHarness(() => expenses.insert(0, expense));
@@ -234,11 +286,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('4000 وحدة نقدية'), findsNWidgets(2));
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('farm-expense-amount')),
-    );
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('farm-expense-amount')),
       '250',
@@ -249,9 +296,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(expenses, hasLength(1));
-    expect(expenses.single.nature, FarmExpenseNature.fixed);
-    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    expect(expenses.single.amount, 250);
+    expect(find.text('250 وحدة نقدية'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byTooltip('حذف المصروف'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('حذف المصروف'));
     await tester.pumpAndSettle();
-    expect(find.text('3750 وحدة نقدية'), findsOneWidget);
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(expenses, isEmpty);
   });
 }
