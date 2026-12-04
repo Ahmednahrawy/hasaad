@@ -11,7 +11,7 @@ class LocalStore {
   static const _recordsKey = 'harvest_records';
   static const _settingsKey = 'farm_settings';
   static const _expensesKey = 'farm_expenses';
-  static const _salePricesKey = 'crop_sale_prices';
+  static const _harvestSalePricesKey = 'harvest_sale_prices_by_record';
 
   final SharedPreferences _preferences;
 
@@ -78,16 +78,19 @@ class LocalStore {
     await _preferences.setString(_expensesKey, encodeFarmExpenses(expenses));
   }
 
-  Future<Map<String, double>> readSalePrices() async {
-    final raw = _preferences.getString(_salePricesKey);
+  Future<Map<String, double>> readHarvestSalePrices() async {
+    final raw = _preferences.getString(_harvestSalePricesKey);
     if (raw == null) return {};
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     return decoded.map(
-      (crop, amount) => MapEntry(crop, (amount as num).toDouble()),
+      (recordId, amount) => MapEntry(recordId, (amount as num).toDouble()),
     );
   }
 
-  Future<void> saveSalePrices(Map<String, double> salePrices) async {
-    await _preferences.setString(_salePricesKey, jsonEncode(salePrices));
+  Future<void> saveHarvestSalePrices(Map<String, double> salePrices) async {
+    await _preferences.setString(
+      _harvestSalePricesKey,
+      jsonEncode(salePrices),
+    );
   }
 }

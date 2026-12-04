@@ -90,7 +90,7 @@ class _HasadHomeState extends State<HasadHome> {
       records: await store.readRecords(),
       settings: await store.readSettings(),
       expenses: await store.readExpenses(),
-      salePrices: await store.readSalePrices(),
+      salePrices: await store.readHarvestSalePrices(),
     );
   }
 
@@ -127,7 +127,7 @@ class _HasadHomeState extends State<HasadHome> {
     _LoadedApp data,
     Map<String, double> salePrices,
   ) async {
-    await data.store.saveSalePrices(salePrices);
+    await data.store.saveHarvestSalePrices(salePrices);
     if (mounted) {
       setState(() => data.salePrices = Map<String, double>.of(salePrices));
     }

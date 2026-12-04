@@ -49,21 +49,11 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
     super.dispose();
   }
 
-  Map<String, double> get _harvestWeights {
-    final weights = <String, double>{};
-    for (final record in widget.records) {
-      weights.update(
-        record.crop,
-        (total) => total + record.calculation.totalKg,
-        ifAbsent: () => record.calculation.totalKg,
-      );
-    }
-    return weights;
-  }
-
-  double get _totalRevenue => _harvestWeights.entries.fold<double>(
+  double get _totalRevenue => widget.records.fold<double>(
     0,
-    (total, crop) => total + crop.value * (_salePrices[crop.key] ?? 0),
+    (total, record) =>
+        total +
+        record.calculation.totalKg * (_salePrices[record.id] ?? 0),
   );
 
   double get _totalExpenses => widget.expenses.fold<double>(
@@ -77,16 +67,16 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
 
   double get _otherExpenses => _totalExpenses - _fixedExpenses;
 
-  void _updateSalePrice(String crop, String value) {
+  void _updateSalePrice(String recordId, String value) {
     final parsed = parseLocalizedNumber(value);
     setState(() {
       if (value.trim().isEmpty ||
           parsed == null ||
           !parsed.isFinite ||
           parsed < 0) {
-        _salePrices.remove(crop);
+        _salePrices.remove(recordId);
       } else {
-        _salePrices[crop] = parsed;
+        _salePrices[recordId] = parsed;
       }
     });
   }
@@ -174,8 +164,6 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final harvestWeights = _harvestWeights;
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -185,7 +173,7 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
           icon: Icons.agriculture_outlined,
         ),
         const SizedBox(height: 14),
-        _revenueCard(harvestWeights),
+        _revenueCard(widget.records),
         const SizedBox(height: 12),
         SurfaceCard(
           color: hasadGreen,
@@ -251,59 +239,76 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
     );
   }
 
-  Widget _revenueCard(Map<String, double> harvestWeights) => SurfaceCard(
+  Widget _revenueCard(List<HarvestRecord> records) => SurfaceCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeading(
-          'الإيرادات حسب المحصول',
-          subtitle: 'الوزن المحفوظ × سعر البيع لكل كيلوجرام',
+          'الإيرادات حسب سجل الحصاد',
+          subtitle: 'أدخل سعر كل سجل على حدة لمراعاة تغيّر الأسعار',
           icon: Icons.trending_up,
         ),
         const SizedBox(height: 12),
-        if (harvestWeights.isEmpty)
+        if (records.isEmpty)
           const NoticeBox(
             text: 'احفظ سجلات المحاصيل أولاً حتى تتمكن من تقدير الإيرادات.',
             icon: Icons.info_outline,
           )
         else ...[
-          ...harvestWeights.entries.map(
-            (crop) => Padding(
+          ...records.map(
+            (record) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          crop.key,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              record.crop,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${formatAmount(record.calculation.totalKg)} كجم · ${formatDate(record.harvestedAt)}',
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodySmall?.copyWith(
+                                color: hasadMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${formatAmount(crop.value)} كجم',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(color: hasadMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 168,
-                    child: TextFormField(
-                      key: ValueKey('sale-price-${crop.key}'),
-                      initialValue: _salePrices[crop.key] == null
-                          ? ''
-                          : formatAmount(_salePrices[crop.key]!),
-                      onChanged: (value) => _updateSalePrice(crop.key, value),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'السعر لكل كجم',
-                        suffixText: 'للكجم',
-                        isDense: true,
+                      SizedBox(
+                        width: 168,
+                        child: TextFormField(
+                          key: ValueKey('sale-price-${record.id}'),
+                          initialValue: _salePrices[record.id] == null
+                              ? ''
+                              : formatAmount(_salePrices[record.id]!),
+                          onChanged: (value) =>
+                              _updateSalePrice(record.id, value),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'سعر البيع لكل كجم',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      'إيراد هذا السجل: ${_money(record.calculation.totalKg * (_salePrices[record.id] ?? 0))}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: hasadGreen,
                       ),
                     ),
                   ),
