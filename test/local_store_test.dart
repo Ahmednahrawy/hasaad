@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hasaad/models/farm_finance.dart';
 import 'package:hasaad/models/zakat_models.dart';
 import 'package:hasaad/services/local_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,7 +11,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('persists harvest records and farm settings locally', () async {
+  test('persists harvest, settings, expenses, and crop sale prices locally', () async {
     final store = await LocalStore.open();
     final date = DateTime(2026, 8, 15);
     final record = HarvestRecord.create(
@@ -28,12 +29,23 @@ void main() {
       rules: ZakatRules(thresholdKg: 700),
       remindersEnabled: false,
     );
+    final expense = FarmExpense.create(
+      category: FarmExpenseCategory.seeds,
+      nature: FarmExpenseNature.fixed,
+      amount: 125,
+      description: 'بذور الموسم',
+      createdAt: date,
+    );
 
     await store.saveRecord(record);
     await store.saveSettings(settings);
+    await store.saveExpense(expense);
+    await store.saveSalePrices({'قمح': 2.5});
 
     final loadedRecords = await store.readRecords();
     final loadedSettings = await store.readSettings();
+    final loadedExpenses = await store.readExpenses();
+    final loadedSalePrices = await store.readSalePrices();
 
     expect(loadedRecords, hasLength(1));
     expect(loadedRecords.single.crop, 'قمح');
@@ -41,5 +53,11 @@ void main() {
     expect(loadedSettings.farmName, 'مزرعتي');
     expect(loadedSettings.rules.thresholdKg, 700);
     expect(loadedSettings.remindersEnabled, isFalse);
+    expect(loadedExpenses.single.amount, 125);
+    expect(loadedExpenses.single.category, FarmExpenseCategory.seeds);
+    expect(loadedSalePrices, {'قمح': 2.5});
+
+    await store.deleteExpense(expense.id);
+    expect(await store.readExpenses(), isEmpty);
   });
 }

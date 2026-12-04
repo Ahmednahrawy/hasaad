@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/farm_finance.dart';
 import '../models/zakat_models.dart';
 
 class LocalStore {
@@ -9,6 +10,8 @@ class LocalStore {
 
   static const _recordsKey = 'harvest_records';
   static const _settingsKey = 'farm_settings';
+  static const _expensesKey = 'farm_expenses';
+  static const _salePricesKey = 'crop_sale_prices';
 
   final SharedPreferences _preferences;
 
@@ -49,5 +52,42 @@ class LocalStore {
 
   Future<void> saveSettings(FarmSettings settings) async {
     await _preferences.setString(_settingsKey, jsonEncode(settings.toJson()));
+  }
+
+  Future<List<FarmExpense>> readExpenses() async {
+    final raw = _preferences.getString(_expensesKey);
+    if (raw == null) return [];
+    final decoded = jsonDecode(raw) as List<dynamic>;
+    final expenses = decoded
+        .map((entry) => FarmExpense.fromJson(entry as Map<String, dynamic>))
+        .toList();
+    expenses.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return expenses;
+  }
+
+  Future<void> saveExpense(FarmExpense expense) async {
+    final expenses = await readExpenses();
+    expenses.removeWhere((existing) => existing.id == expense.id);
+    expenses.insert(0, expense);
+    await _preferences.setString(_expensesKey, encodeFarmExpenses(expenses));
+  }
+
+  Future<void> deleteExpense(String id) async {
+    final expenses = await readExpenses();
+    expenses.removeWhere((expense) => expense.id == id);
+    await _preferences.setString(_expensesKey, encodeFarmExpenses(expenses));
+  }
+
+  Future<Map<String, double>> readSalePrices() async {
+    final raw = _preferences.getString(_salePricesKey);
+    if (raw == null) return {};
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    return decoded.map(
+      (crop, amount) => MapEntry(crop, (amount as num).toDouble()),
+    );
+  }
+
+  Future<void> saveSalePrices(Map<String, double> salePrices) async {
+    await _preferences.setString(_salePricesKey, jsonEncode(salePrices));
   }
 }

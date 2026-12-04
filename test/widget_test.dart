@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hasaad/hasad_app.dart';
+import 'package:hasaad/models/farm_finance.dart';
+import 'package:hasaad/models/zakat_models.dart';
+import 'package:hasaad/screens/farm_management_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,5 +98,109 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('إيصال حساب الزكاة'), findsOneWidget);
     expect(find.textContaining('غير رسمي'), findsOneWidget);
+  });
+
+  testWidgets(
+    'drawer provides navigation, sharing, update, and donation rows',
+    (tester) async {
+      await tester.pumpWidget(const HasadApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('فتح القائمة'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('الحاسبة'), findsNWidgets(2));
+      expect(find.text('محاصيلي'), findsNWidgets(2));
+      expect(find.text('المواسم'), findsNWidgets(2));
+      expect(find.text('الحساب'), findsNWidgets(2));
+      expect(find.text('إدارة المزرعة'), findsNWidgets(2));
+      expect(find.text('مشاركة التطبيق'), findsOneWidget);
+      expect(find.text('تحديث التطبيق'), findsOneWidget);
+      expect(find.text('تبرع لـ شركتنا التقنية'), findsOneWidget);
+
+      await tester.tap(find.text('تحديث التطبيق'));
+      await tester.pumpAndSettle();
+      expect(find.text('رابط تحديث التطبيق غير مضاف بعد.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('فتح القائمة'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('إدارة المزرعة'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('متابعة المصروفات والإيرادات وصافي العائد'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('farm management calculates revenue and net return', (
+    tester,
+  ) async {
+    final record = HarvestRecord.create(
+      crop: 'قمح',
+      amount: 1000,
+      unit: WeightUnit.kilogram,
+      irrigation: IrrigationMethod.machine,
+      rules: const ZakatRules(),
+      harvestedAt: DateTime(2026, 8, 15),
+    );
+    final expenses = <FarmExpense>[];
+    var salePrices = <String, double>{};
+    late StateSetter updateHarness;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            updateHarness = setState;
+            return Scaffold(
+              body: FarmManagementScreen(
+                records: [record],
+                expenses: expenses,
+                salePrices: salePrices,
+                onSaveExpense: (expense) async {
+                  updateHarness(() => expenses.insert(0, expense));
+                },
+                onDeleteExpense: (id) async {
+                  updateHarness(() => expenses.removeWhere((e) => e.id == id));
+                },
+                onSaveSalePrices: (prices) async {
+                  updateHarness(() => salePrices = prices);
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('sale-price-قمح')), '3');
+    await tester.pumpAndSettle();
+    expect(find.text('3000 وحدة نقدية'), findsNWidgets(2));
+
+    await tester.enterText(
+      find.byKey(const ValueKey('farm-expense-amount')),
+      '250',
+    );
+    await tester.ensureVisible(find.text('إضافة المصروف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة المصروف'));
+    await tester.pumpAndSettle();
+
+    expect(expenses, hasLength(1));
+    expect(expenses.single.nature, FarmExpenseNature.fixed);
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('2750 وحدة نقدية'), findsOneWidget);
+
+    await tester.tap(find.text('حفظ أسعار البيع'));
+    await tester.pumpAndSettle();
+    expect(salePrices, {'قمح': 3});
   });
 }

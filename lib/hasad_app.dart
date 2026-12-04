@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'config/app_links.dart';
+import 'models/farm_finance.dart';
 import 'models/zakat_models.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/calculator_screen.dart';
 import 'screens/distribution_screen.dart';
+import 'screens/farm_management_screen.dart';
 import 'screens/fiqh_guide_screen.dart';
 import 'screens/receipt_screen.dart';
 import 'screens/records_screen.dart';
@@ -84,6 +89,8 @@ class _HasadHomeState extends State<HasadHome> {
       store: store,
       records: await store.readRecords(),
       settings: await store.readSettings(),
+      expenses: await store.readExpenses(),
+      salePrices: await store.readSalePrices(),
     );
   }
 
@@ -102,6 +109,28 @@ class _HasadHomeState extends State<HasadHome> {
   Future<void> _saveSettings(_LoadedApp data, FarmSettings settings) async {
     await data.store.saveSettings(settings);
     if (mounted) setState(() => data.settings = settings);
+  }
+
+  Future<void> _saveExpense(_LoadedApp data, FarmExpense expense) async {
+    await data.store.saveExpense(expense);
+    final expenses = await data.store.readExpenses();
+    if (mounted) setState(() => data.expenses = expenses);
+  }
+
+  Future<void> _deleteExpense(_LoadedApp data, String id) async {
+    await data.store.deleteExpense(id);
+    final expenses = await data.store.readExpenses();
+    if (mounted) setState(() => data.expenses = expenses);
+  }
+
+  Future<void> _saveSalePrices(
+    _LoadedApp data,
+    Map<String, double> salePrices,
+  ) async {
+    await data.store.saveSalePrices(salePrices);
+    if (mounted) {
+      setState(() => data.salePrices = Map<String, double>.of(salePrices));
+    }
   }
 
   void _openReceipt(HarvestRecord record) {
@@ -127,6 +156,57 @@ class _HasadHomeState extends State<HasadHome> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const FiqhGuideScreen()),
     );
+  }
+
+  void _selectTabFromDrawer(int index) {
+    Navigator.of(context).pop();
+    setState(() => _selectedTab = index);
+  }
+
+  Future<void> _shareApp() async {
+    final text = appUpdateUrl.isEmpty
+        ? 'جرّب تطبيق حصاد لإدارة سجلات المحاصيل وحساب زكاة الزروع.'
+        : 'جرّب تطبيق حصاد لإدارة سجلات المحاصيل وحساب زكاة الزروع.\n$appUpdateUrl';
+    try {
+      await SharePlus.instance.share(ShareParams(text: text));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('تعذرت مشاركة التطبيق: $error')));
+    }
+  }
+
+  Future<void> _openExternalLink({
+    required String url,
+    required String missingLinkMessage,
+  }) async {
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(missingLinkMessage)));
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null || !{'http', 'https'}.contains(uri.scheme)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الرابط غير صالح.')),
+      );
+      return;
+    }
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح الرابط على هذا الجهاز.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('تعذر فتح الرابط: $error')));
+    }
   }
 
   @override
@@ -178,10 +258,25 @@ class _HasadHomeState extends State<HasadHome> {
           settings: data.settings,
           onSave: (settings) => _saveSettings(data, settings),
         ),
+        FarmManagementScreen(
+          records: data.records,
+          expenses: data.expenses,
+          salePrices: data.salePrices,
+          onSaveExpense: (expense) => _saveExpense(data, expense),
+          onDeleteExpense: (id) => _deleteExpense(data, id),
+          onSaveSalePrices: (prices) => _saveSalePrices(data, prices),
+        ),
       ];
 
       return Scaffold(
         appBar: AppBar(
+          leading: Builder(
+            builder: (context) => IconButton(
+              onPressed: () => Scaffold.of(context).openDrawer(),
+              tooltip: 'فتح القائمة',
+              icon: const Icon(Icons.menu),
+            ),
+          ),
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -208,33 +303,95 @@ class _HasadHomeState extends State<HasadHome> {
             ),
           ],
         ),
+        drawer: Drawer(
+          child: SafeArea(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DrawerHeader(
+                  decoration: const BoxDecoration(color: hasadGreen),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      const Icon(Icons.grass, color: Colors.white, size: 36),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'حصاد',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (data.settings.farmName.isNotEmpty)
+                        Text(
+                          data.settings.farmName,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                    ],
+                  ),
+                ),
+                for (var index = 0; index < _navigationItems.length; index++)
+                  ListTile(
+                    leading: Icon(
+                      index == _selectedTab
+                          ? _navigationItems[index].selectedIcon
+                          : _navigationItems[index].icon,
+                    ),
+                    title: Text(_navigationItems[index].label),
+                    selected: index == _selectedTab,
+                    onTap: () => _selectTabFromDrawer(index),
+                  ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.share_outlined),
+                  title: const Text('مشاركة التطبيق'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await _shareApp();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.system_update_alt),
+                  title: const Text('تحديث التطبيق'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await _openExternalLink(
+                      url: appUpdateUrl,
+                      missingLinkMessage: 'رابط تحديث التطبيق غير مضاف بعد.',
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.favorite_border),
+                  title: Text('تبرع لـ $techCompanyName'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await _openExternalLink(
+                      url: donationUrl,
+                      missingLinkMessage: 'رابط التبرع غير مضاف بعد.',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
         body: IndexedStack(index: _selectedTab, children: tabs),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _selectedTab,
           onDestinationSelected: (index) =>
               setState(() => _selectedTab = index),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.calculate_outlined),
-              selectedIcon: Icon(Icons.calculate),
-              label: 'الحاسبة',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.agriculture_outlined),
-              selectedIcon: Icon(Icons.agriculture),
-              label: 'محاصيلي',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications_active_outlined),
-              label: 'المواسم',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'الحساب',
-            ),
-          ],
+          destinations: _navigationItems
+              .map(
+                (item) => NavigationDestination(
+                  icon: Icon(item.icon),
+                  selectedIcon: Icon(item.selectedIcon),
+                  label: item.label,
+                ),
+              )
+              .toList(),
         ),
       );
     },
@@ -246,9 +403,53 @@ class _LoadedApp {
     required this.store,
     required this.records,
     required this.settings,
+    required this.expenses,
+    required this.salePrices,
   });
 
   final LocalStore store;
   List<HarvestRecord> records;
   FarmSettings settings;
+  List<FarmExpense> expenses;
+  Map<String, double> salePrices;
+}
+
+const _navigationItems = [
+  _NavigationItem(
+    icon: Icons.calculate_outlined,
+    selectedIcon: Icons.calculate,
+    label: 'الحاسبة',
+  ),
+  _NavigationItem(
+    icon: Icons.agriculture_outlined,
+    selectedIcon: Icons.agriculture,
+    label: 'محاصيلي',
+  ),
+  _NavigationItem(
+    icon: Icons.notifications_none,
+    selectedIcon: Icons.notifications_active_outlined,
+    label: 'المواسم',
+  ),
+  _NavigationItem(
+    icon: Icons.person_outline,
+    selectedIcon: Icons.person,
+    label: 'الحساب',
+  ),
+  _NavigationItem(
+    icon: Icons.account_balance_wallet_outlined,
+    selectedIcon: Icons.account_balance_wallet,
+    label: 'إدارة المزرعة',
+  ),
+];
+
+class _NavigationItem {
+  const _NavigationItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
 }
