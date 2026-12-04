@@ -117,6 +117,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     }
   }
 
+  void _startNewRecord() {
+    setState(() {
+      _quantityController.clear();
+      _crop = _crops.first;
+      _unit = WeightUnit.kilogram;
+      _irrigation = IrrigationMethod.machine;
+      _savedCurrentRecord = false;
+    });
+    FocusScope.of(context).unfocus();
+  }
+
   void _openReceipt() {
     final record = _recordFromInput();
     if (record == null) {
@@ -368,9 +379,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         ),
         const SizedBox(height: 14),
         PrimaryAction(
-          label: _savedCurrentRecord ? 'حُفظ في سجل محاصيلي' : 'حفظ الحساب في سجلي',
-          icon: _savedCurrentRecord ? Icons.check_circle_outline : Icons.save,
-          onPressed: validQuantity && !_savedCurrentRecord ? _save : null,
+          label: _savedCurrentRecord ? 'إضافة سجل آخر' : 'إضافة سجل جديد',
+          icon: _savedCurrentRecord ? Icons.add : Icons.save,
+          onPressed: _savedCurrentRecord
+              ? _startNewRecord
+              : validQuantity
+              ? _save
+              : null,
         ),
         const SizedBox(height: 8),
         Row(
