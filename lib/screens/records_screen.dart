@@ -46,9 +46,15 @@ class RecordsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recordsByCrop = <String, List<HarvestRecord>>{};
+    final recordsByCropAndIrrigation =
+        <({String crop, IrrigationMethod irrigation}), List<HarvestRecord>>{};
     for (final record in records) {
-      recordsByCrop.putIfAbsent(record.crop, () => []).add(record);
+      recordsByCropAndIrrigation
+          .putIfAbsent(
+            (crop: record.crop, irrigation: record.irrigation),
+            () => [],
+          )
+          .add(record);
     }
 
     return ListView(
@@ -88,9 +94,11 @@ class RecordsScreen extends StatelessWidget {
             ],
           ),
         ),
-        if (recordsByCrop.isNotEmpty) ...[
+        if (recordsByCropAndIrrigation.isNotEmpty) ...[
           const SizedBox(height: 14),
-          _CropTotalsCard(recordsByCrop: recordsByCrop),
+          _CropTotalsCard(
+            recordsByCropAndIrrigation: recordsByCropAndIrrigation,
+          ),
         ],
         const SizedBox(height: 14),
         if (records.isEmpty)
@@ -134,9 +142,13 @@ class RecordsScreen extends StatelessWidget {
 }
 
 class _CropTotalsCard extends StatelessWidget {
-  const _CropTotalsCard({required this.recordsByCrop});
+  const _CropTotalsCard({required this.recordsByCropAndIrrigation});
 
-  final Map<String, List<HarvestRecord>> recordsByCrop;
+  final Map<
+    ({String crop, IrrigationMethod irrigation}),
+    List<HarvestRecord>
+  >
+  recordsByCropAndIrrigation;
 
   @override
   Widget build(BuildContext context) => SurfaceCard(
@@ -148,7 +160,7 @@ class _CropTotalsCard extends StatelessWidget {
             const Icon(Icons.dashboard_outlined, color: hasadGreen),
             const SizedBox(width: 8),
             Text(
-              'إجمالي المحاصيل حسب النوع',
+              'إجمالي المحاصيل حسب النوع وطريقة السقي',
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -156,14 +168,29 @@ class _CropTotalsCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        ...recordsByCrop.entries.map((entry) {
+        ...recordsByCropAndIrrigation.entries.indexed.map((indexedEntry) {
+          final index = indexedEntry.$1;
+          final entry = indexedEntry.$2;
           final totalKg = entry.value.fold<double>(
             0,
             (sum, record) => sum + record.calculation.totalKg,
           );
-          final totalDueKg = entry.value.fold<double>(
-            0,
-            (sum, record) => sum + record.calculation.dueKg,
+          final referenceRecord = entry.value.reduce(
+            (first, second) => first.harvestedAt.isAfter(second.harvestedAt)
+                ? first
+                : second,
+          );
+          final rules = ZakatRules(
+            thresholdKg: referenceRecord.calculation.thresholdKg,
+            rainFedRate: referenceRecord.calculation.rate,
+            machineRate: referenceRecord.calculation.rate,
+            mixedRate: referenceRecord.calculation.rate,
+          );
+          final calculation = calculateZakat(
+            amount: totalKg,
+            unit: WeightUnit.kilogram,
+            irrigation: entry.key.irrigation,
+            rules: rules,
           );
 
           return Padding(
@@ -175,23 +202,31 @@ class _CropTotalsCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        entry.key,
+                        entry.key.crop,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    Text('عدد السجلات: ${entry.value.length}'),
+                    Text(entry.key.irrigation.shortLabel),
                   ],
+                ),
+                _RecordLine(
+                  label: 'عدد السجلات',
+                  value: '${entry.value.length}',
                 ),
                 _RecordLine(
                   label: 'إجمالي الوزن',
                   value: '${formatAmount(totalKg)} كجم',
                 ),
                 _RecordLine(
+                  label: 'النصاب المستخدم',
+                  value: '${formatAmount(calculation.thresholdKg)} كجم',
+                ),
+                _RecordLine(
                   label: 'الزكاة التقديرية',
-                  value: '${formatAmount(totalDueKg)} كجم',
+                  value: '${formatAmount(calculation.dueKg)} كجم',
                   emphasize: true,
                 ),
-                if (entry.key != recordsByCrop.keys.last)
+                if (index < recordsByCropAndIrrigation.length - 1)
                   const Divider(height: 18),
               ],
             ),

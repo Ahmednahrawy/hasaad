@@ -18,7 +18,7 @@ void main() {
 
     expect(find.text('حاسبة زكاة المحصول'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, '1000');
+    await tester.enterText(find.byType(TextField).first, '400');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('إضافة سجل جديد'),
@@ -40,8 +40,30 @@ void main() {
       isEmpty,
     );
 
-    await tester.enterText(find.byType(TextField).first, '2000');
+    await tester.enterText(find.byType(TextField).first, '300');
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('إضافة سجل جديد'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('إضافة سجل جديد'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(find.text('إضافة سجل آخر'), findsOneWidget);
+    await tester.tap(find.text('إضافة سجل آخر'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '600');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('سقي طبيعي بلا كلفة'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('سقي طبيعي بلا كلفة'));
     await tester.scrollUntilVisible(
       find.text('إضافة سجل جديد'),
       300,
@@ -54,10 +76,13 @@ void main() {
     await tester.tap(find.text('محاصيلي'));
     await tester.pumpAndSettle();
 
-    expect(find.text('إجمالي المحاصيل حسب النوع'), findsOneWidget);
-    expect(find.text('عدد السجلات: 2'), findsOneWidget);
-    expect(find.text('3000 كجم'), findsOneWidget);
-    expect(find.text('150 كجم'), findsOneWidget);
+    expect(find.text('إجمالي المحاصيل حسب النوع وطريقة السقي'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('700 كجم'), findsOneWidget);
+    expect(find.text('600 كجم'), findsOneWidget);
+    expect(find.text('35 كجم'), findsOneWidget);
+    expect(find.text('0 كجم'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('عرض الإيصال المعلوماتي'),
