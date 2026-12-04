@@ -36,12 +36,20 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   ];
 
   final _quantityController = TextEditingController();
+  final _salePriceController = TextEditingController();
   String _crop = _crops.first;
   WeightUnit _unit = WeightUnit.kilogram;
   IrrigationMethod _irrigation = IrrigationMethod.machine;
   bool _savedCurrentRecord = false;
 
   double? get _amount => parseLocalizedNumber(_quantityController.text);
+  double? get _salePrice => parseLocalizedNumber(_salePriceController.text);
+
+  bool get _validSalePrice {
+    if (_salePriceController.text.trim().isEmpty) return true;
+    final price = _salePrice;
+    return price != null && price.isFinite && price >= 0;
+  }
 
   double get _safeAmount {
     final amount = _amount;
@@ -70,6 +78,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   void dispose() {
     _quantityController.dispose();
+    _salePriceController.dispose();
     super.dispose();
   }
 
@@ -97,6 +106,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       unit: _unit,
       irrigation: _irrigation,
       rules: widget.settings.rules,
+      salePricePerKg: _validSalePrice ? _salePrice : null,
     );
   }
 
@@ -104,6 +114,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     final record = _recordFromInput();
     if (record == null) {
       _showMessage('أدخل كمية صحيحة أكبر من صفر.');
+      return;
+    }
+    if (!_validSalePrice) {
+      _showMessage('أدخل سعر بيع صحيحاً أو اتركه فارغاً.');
       return;
     }
     try {
@@ -120,6 +134,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   void _startNewRecord() {
     setState(() {
       _quantityController.clear();
+      _salePriceController.clear();
       _crop = _crops.first;
       _unit = WeightUnit.kilogram;
       _irrigation = IrrigationMethod.machine;
@@ -219,7 +234,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               .map((crop) => DropdownMenuItem(value: crop, child: Text(crop)))
               .toList(),
           onChanged: (value) => setState(() {
-            if (value != null) _crop = value;
+            if (value != null && value != _crop) {
+              _crop = value;
+              _salePriceController.clear();
+            }
             _savedCurrentRecord = false;
           }),
         ),
@@ -278,7 +296,46 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        _StepTitle(number: '٣', title: 'وسيلة وطريقة السقي'),
+        _StepTitle(number: '٣', title: 'سعر البيع لهذا السجل (اختياري)'),
+        const SizedBox(height: 8),
+        SurfaceCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                key: const ValueKey('calculator-sale-price'),
+                controller: _salePriceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'سعر البيع لكل كجم',
+                  suffixText: 'وحدة نقدية',
+                  prefixIcon: const Icon(Icons.sell_outlined),
+                  errorText: _validSalePrice
+                      ? null
+                      : 'أدخل سعراً صحيحاً غير سالب',
+                  helperText:
+                      'يُحفظ مع هذا السجل ويمكن تعديله من صفحة محاصيلي.',
+                ),
+                onChanged: (_) => setState(() {
+                  _savedCurrentRecord = false;
+                }),
+              ),
+              if (_validQuantity && _validSalePrice && _salePrice != null) ...[
+                const SizedBox(height: 8),
+                _SummaryRow(
+                  label: 'قيمة البيع التقديرية لهذا السجل',
+                  value:
+                      '${formatAmount(_calculation.totalKg * _salePrice!)} وحدة نقدية',
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        _StepTitle(number: '٤', title: 'وسيلة وطريقة السقي'),
         const SizedBox(height: 8),
         ...IrrigationMethod.values.map(
           (method) => Padding(
@@ -295,7 +352,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        _StepTitle(number: '٤', title: 'النتيجة التقديرية'),
+        _StepTitle(number: '٥', title: 'النتيجة التقديرية'),
         const SizedBox(height: 8),
         SurfaceCard(
           borderColor: hasadGold,

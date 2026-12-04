@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+ import 'package:material_ui/material_ui.dart';
 
 import '../models/zakat_models.dart';
 import '../widgets/hasad_widgets.dart';
@@ -7,15 +7,20 @@ class RecordsScreen extends StatelessWidget {
   const RecordsScreen({
     required this.records,
     required this.onDelete,
+    required this.onSaveRecord,
     required this.onOpenReceipt,
     super.key,
   });
 
   final List<HarvestRecord> records;
   final Future<void> Function(String id) onDelete;
+  final Future<void> Function(HarvestRecord record) onSaveRecord;
   final ValueChanged<HarvestRecord> onOpenReceipt;
 
-  Future<void> _confirmDelete(BuildContext context, HarvestRecord record) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    HarvestRecord record,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -38,9 +43,29 @@ class RecordsScreen extends StatelessWidget {
       await onDelete(record.id);
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('تعذر حذف السجل: $error')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('تعذر حذف السجل: $error')));
+    }
+  }
+
+  Future<void> _editSalePrice(
+    BuildContext context,
+    HarvestRecord record,
+  ) async {
+    final salePrice = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => _SalePriceDialog(
+        crop: record.crop,
+        initialPrice: record.salePricePerKg,
+      ),
+    );
+    if (salePrice == null) return;
+    try {
+      await onSaveRecord(record.withSalePricePerKg(salePrice));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('تعذر حفظ سعر البيع: $error')));
     }
   }
 
@@ -50,10 +75,10 @@ class RecordsScreen extends StatelessWidget {
         <({String crop, IrrigationMethod irrigation}), List<HarvestRecord>>{};
     for (final record in records) {
       recordsByCropAndIrrigation
-          .putIfAbsent(
-            (crop: record.crop, irrigation: record.irrigation),
-            () => [],
-          )
+          .putIfAbsent((
+            crop: record.crop,
+            irrigation: record.irrigation,
+          ), () => [])
           .add(record);
     }
 
@@ -79,9 +104,8 @@ class RecordsScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   'إجمالي السجلات المحفوظة',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: Colors.white),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: Colors.white),
                 ),
               ),
               Text(
@@ -125,6 +149,7 @@ class RecordsScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: _RecordCard(
                 record: record,
+                onEditSalePrice: () => _editSalePrice(context, record),
                 onOpenReceipt: () => onOpenReceipt(record),
                 onDelete: () => _confirmDelete(context, record),
               ),
@@ -132,8 +157,7 @@ class RecordsScreen extends StatelessWidget {
           ),
         const SizedBox(height: 10),
         const NoticeBox(
-          text:
-              'السجلات للاستخدام الشخصي ولا تتم مزامنتها أو إرسالها إلى جهة خارجية.',
+          text: 'السجلات للاستخدام الشخصي ولا تتم مزامنتها أو إرسالها إلى جهة خارجية.',
           icon: Icons.lock_outline,
         ),
       ],
@@ -144,10 +168,7 @@ class RecordsScreen extends StatelessWidget {
 class _CropTotalsCard extends StatelessWidget {
   const _CropTotalsCard({required this.recordsByCropAndIrrigation});
 
-  final Map<
-    ({String crop, IrrigationMethod irrigation}),
-    List<HarvestRecord>
-  >
+  final Map<({String crop, IrrigationMethod irrigation}), List<HarvestRecord>>
   recordsByCropAndIrrigation;
 
   @override
@@ -161,9 +182,8 @@ class _CropTotalsCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               'إجمالي المحاصيل حسب النوع وطريقة السقي',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -176,9 +196,8 @@ class _CropTotalsCard extends StatelessWidget {
             (sum, record) => sum + record.calculation.totalKg,
           );
           final referenceRecord = entry.value.reduce(
-            (first, second) => first.harvestedAt.isAfter(second.harvestedAt)
-                ? first
-                : second,
+            (first, second) =>
+                first.harvestedAt.isAfter(second.harvestedAt) ? first : second,
           );
           final rules = ZakatRules(
             thresholdKg: referenceRecord.calculation.thresholdKg,
@@ -240,11 +259,13 @@ class _CropTotalsCard extends StatelessWidget {
 class _RecordCard extends StatelessWidget {
   const _RecordCard({
     required this.record,
+    required this.onEditSalePrice,
     required this.onOpenReceipt,
     required this.onDelete,
   });
 
   final HarvestRecord record;
+  final VoidCallback onEditSalePrice;
   final VoidCallback onOpenReceipt;
   final VoidCallback onDelete;
 
@@ -260,9 +281,8 @@ class _RecordCard extends StatelessWidget {
             Expanded(
               child: Text(
                 record.crop,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             IconButton(
@@ -274,18 +294,20 @@ class _RecordCard extends StatelessWidget {
         ),
         Text(
           formatDate(record.harvestedAt),
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: hasadMuted),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: hasadMuted),
         ),
         const Divider(height: 20),
         _RecordLine(
           label: 'الكمية',
           value: '${formatAmount(record.calculation.totalKg)} كجم',
         ),
+        _RecordLine(label: 'السقي', value: record.irrigation.shortLabel),
         _RecordLine(
-          label: 'السقي',
-          value: record.irrigation.shortLabel,
+          label: 'سعر البيع لكل كجم',
+          value: record.salePricePerKg == null
+              ? 'غير محدد'
+              : '${formatAmount(record.salePricePerKg!)} وحدة نقدية',
         ),
         _RecordLine(
           label: 'المقدار المحسوب',
@@ -293,6 +315,15 @@ class _RecordCard extends StatelessWidget {
           emphasize: true,
         ),
         const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: onEditSalePrice,
+          icon: const Icon(Icons.edit_outlined),
+          label: Text(
+            record.salePricePerKg == null
+                ? 'إضافة سعر البيع'
+                : 'تعديل سعر البيع',
+          ),
+        ),
         OutlinedButton.icon(
           onPressed: onOpenReceipt,
           icon: const Icon(Icons.receipt_long_outlined),
@@ -320,10 +351,7 @@ class _RecordLine extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: hasadMuted),
-          ),
+          child: Text(label, style: const TextStyle(color: hasadMuted)),
         ),
         Text(
           value,
@@ -334,5 +362,60 @@ class _RecordLine extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+class _SalePriceDialog extends StatefulWidget {
+  const _SalePriceDialog({required this.crop, required this.initialPrice});
+
+  final String crop;
+  final double? initialPrice;
+
+  @override
+  State<_SalePriceDialog> createState() => _SalePriceDialogState();
+}
+
+class _SalePriceDialogState extends State<_SalePriceDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialPrice == null ? '' : formatAmount(widget.initialPrice!),
+  );
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final price = parseLocalizedNumber(_controller.text);
+    if (price == null || !price.isFinite || price < 0) {
+      setState(() => _errorText = 'أدخل سعراً صحيحاً غير سالب.');
+      return;
+    }
+    Navigator.pop(context, price);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('سعر البيع لمحصول ${widget.crop}'),
+    content: TextField(
+      key: const ValueKey('record-sale-price-field'),
+      controller: _controller,
+      autofocus: true,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: 'سعر البيع لكل كجم',
+        suffixText: 'وحدة نقدية',
+        errorText: _errorText,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('إلغاء'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('حفظ السعر')),
+    ],
   );
 }

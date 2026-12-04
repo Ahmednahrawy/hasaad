@@ -184,6 +184,7 @@ class HarvestRecord {
     required this.irrigation,
     required this.calculation,
     required this.harvestedAt,
+    this.salePricePerKg,
   });
 
   final String id;
@@ -193,6 +194,21 @@ class HarvestRecord {
   final IrrigationMethod irrigation;
   final ZakatCalculation calculation;
   final DateTime harvestedAt;
+  final double? salePricePerKg;
+
+  HarvestRecord withSalePricePerKg(double? salePrice) {
+    _validateSalePrice(salePrice);
+    return HarvestRecord(
+      id: id,
+      crop: crop,
+      amount: amount,
+      unit: unit,
+      irrigation: irrigation,
+      calculation: calculation,
+      harvestedAt: harvestedAt,
+      salePricePerKg: salePrice,
+    );
+  }
 
   factory HarvestRecord.create({
     required String crop,
@@ -201,7 +217,9 @@ class HarvestRecord {
     required IrrigationMethod irrigation,
     required ZakatRules rules,
     DateTime? harvestedAt,
+    double? salePricePerKg,
   }) {
+    _validateSalePrice(salePricePerKg);
     final date = harvestedAt ?? DateTime.now();
     return HarvestRecord(
       id: date.microsecondsSinceEpoch.toString(),
@@ -216,10 +234,11 @@ class HarvestRecord {
         rules: rules,
       ),
       harvestedAt: date,
+      salePricePerKg: salePricePerKg,
     );
   }
 
-  Map<String, Object> toJson() => {
+  Map<String, Object?> toJson() => {
     'id': id,
     'crop': crop,
     'amount': amount,
@@ -230,6 +249,7 @@ class HarvestRecord {
     'rate': calculation.rate,
     'dueKg': calculation.dueKg,
     'harvestedAt': harvestedAt.toIso8601String(),
+    'salePricePerKg': salePricePerKg,
   };
 
   factory HarvestRecord.fromJson(Map<String, dynamic> json) {
@@ -247,6 +267,17 @@ class HarvestRecord {
       irrigation: IrrigationMethod.values.byName(json['irrigation'] as String),
       calculation: calculation,
       harvestedAt: DateTime.parse(json['harvestedAt'] as String),
+      salePricePerKg: (json['salePricePerKg'] as num?)?.toDouble(),
+    );
+  }
+}
+
+void _validateSalePrice(double? salePrice) {
+  if (salePrice != null && (!salePrice.isFinite || salePrice < 0)) {
+    throw ArgumentError.value(
+      salePrice,
+      'salePricePerKg',
+      'Must be a finite, non-negative value.',
     );
   }
 }

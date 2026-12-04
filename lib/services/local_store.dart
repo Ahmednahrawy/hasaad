@@ -93,4 +93,8 @@ class LocalStore {
       jsonEncode(salePrices),
     );
   }
+
+  Future<void> clearHarvestSalePrices() async {
+    await _preferences.remove(_harvestSalePricesKey);
+  }
 }

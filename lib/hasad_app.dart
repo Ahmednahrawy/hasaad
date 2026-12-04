@@ -85,12 +85,25 @@ class _HasadHomeState extends State<HasadHome> {
 
   Future<_LoadedApp> _load() async {
     final store = await LocalStore.open();
+    final records = await store.readRecords();
+    final previousSalePrices = await store.readHarvestSalePrices();
+    if (previousSalePrices.isNotEmpty) {
+      for (var index = 0; index < records.length; index++) {
+        final record = records[index];
+        final previousPrice = previousSalePrices[record.id];
+        if (record.salePricePerKg == null && previousPrice != null) {
+          final updatedRecord = record.withSalePricePerKg(previousPrice);
+          records[index] = updatedRecord;
+          await store.saveRecord(updatedRecord);
+        }
+      }
+      await store.clearHarvestSalePrices();
+    }
     return _LoadedApp(
       store: store,
-      records: await store.readRecords(),
+      records: records,
       settings: await store.readSettings(),
       expenses: await store.readExpenses(),
-      salePrices: await store.readHarvestSalePrices(),
     );
   }
 
@@ -121,16 +134,6 @@ class _HasadHomeState extends State<HasadHome> {
     await data.store.deleteExpense(id);
     final expenses = await data.store.readExpenses();
     if (mounted) setState(() => data.expenses = expenses);
-  }
-
-  Future<void> _saveSalePrices(
-    _LoadedApp data,
-    Map<String, double> salePrices,
-  ) async {
-    await data.store.saveHarvestSalePrices(salePrices);
-    if (mounted) {
-      setState(() => data.salePrices = Map<String, double>.of(salePrices));
-    }
   }
 
   void _openReceipt(HarvestRecord record) {
@@ -248,6 +251,7 @@ class _HasadHomeState extends State<HasadHome> {
         RecordsScreen(
           records: data.records,
           onDelete: (id) => _deleteRecord(data, id),
+          onSaveRecord: (record) => _saveRecord(data, record),
           onOpenReceipt: _openReceipt,
         ),
         AlertsScreen(
@@ -261,10 +265,8 @@ class _HasadHomeState extends State<HasadHome> {
         FarmManagementScreen(
           records: data.records,
           expenses: data.expenses,
-          salePrices: data.salePrices,
           onSaveExpense: (expense) => _saveExpense(data, expense),
           onDeleteExpense: (id) => _deleteExpense(data, id),
-          onSaveSalePrices: (prices) => _saveSalePrices(data, prices),
         ),
       ];
 
@@ -404,14 +406,12 @@ class _LoadedApp {
     required this.records,
     required this.settings,
     required this.expenses,
-    required this.salePrices,
   });
 
   final LocalStore store;
   List<HarvestRecord> records;
   FarmSettings settings;
   List<FarmExpense> expenses;
-  Map<String, double> salePrices;
 }
 
 const _navigationItems = [

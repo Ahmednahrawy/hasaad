@@ -138,6 +138,55 @@ void main() {
     },
   );
 
+  testWidgets('calculator saves a harvest price that records can edit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const HasadApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '1000');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('calculator-sale-price')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('calculator-sale-price')),
+      '3',
+    );
+    await tester.scrollUntilVisible(
+      find.text('إضافة سجل جديد'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('إضافة سجل جديد'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+
+    await tester.tap(find.text('محاصيلي'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('تعديل سعر البيع'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('تعديل سعر البيع'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 وحدة نقدية'), findsOneWidget);
+
+    await tester.tap(find.text('تعديل سعر البيع'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('record-sale-price-field')),
+      '4',
+    );
+    await tester.tap(find.text('حفظ السعر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 وحدة نقدية'), findsOneWidget);
+  });
+
   testWidgets('farm management calculates revenue and net return', (
     tester,
   ) async {
@@ -148,6 +197,7 @@ void main() {
       irrigation: IrrigationMethod.machine,
       rules: const ZakatRules(),
       harvestedAt: DateTime(2026, 8, 15),
+      salePricePerKg: 3,
     );
     final secondRecord = HarvestRecord.create(
       crop: 'قمح',
@@ -156,9 +206,9 @@ void main() {
       irrigation: IrrigationMethod.machine,
       rules: const ZakatRules(),
       harvestedAt: DateTime(2026, 8, 16),
+      salePricePerKg: 2,
     );
     final expenses = <FarmExpense>[];
-    var salePrices = <String, double>{};
     late StateSetter updateHarness;
 
     await tester.pumpWidget(
@@ -170,15 +220,11 @@ void main() {
               body: FarmManagementScreen(
                 records: [record, secondRecord],
                 expenses: expenses,
-                salePrices: salePrices,
                 onSaveExpense: (expense) async {
                   updateHarness(() => expenses.insert(0, expense));
                 },
                 onDeleteExpense: (id) async {
                   updateHarness(() => expenses.removeWhere((e) => e.id == id));
-                },
-                onSaveSalePrices: (prices) async {
-                  updateHarness(() => salePrices = prices);
                 },
               ),
             );
@@ -188,17 +234,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(ValueKey('sale-price-${record.id}')),
-      '3',
-    );
-    await tester.enterText(
-      find.byKey(ValueKey('sale-price-${secondRecord.id}')),
-      '2',
+    expect(find.text('4000 وحدة نقدية'), findsNWidgets(2));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('farm-expense-amount')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('4000 وحدة نقدية'), findsNWidgets(2));
-
     await tester.enterText(
       find.byKey(const ValueKey('farm-expense-amount')),
       '250',
@@ -213,9 +253,5 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 1200));
     await tester.pumpAndSettle();
     expect(find.text('3750 وحدة نقدية'), findsOneWidget);
-
-    await tester.tap(find.text('حفظ أسعار البيع'));
-    await tester.pumpAndSettle();
-    expect(salePrices, {record.id: 3, secondRecord.id: 2});
   });
 }

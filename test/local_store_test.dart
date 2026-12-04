@@ -1,4 +1,4 @@
-  import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hasaad/models/farm_finance.dart';
 import 'package:hasaad/models/zakat_models.dart';
 import 'package:hasaad/services/local_store.dart';
@@ -23,6 +23,7 @@ void main() {
         irrigation: IrrigationMethod.machine,
         rules: const ZakatRules(),
         harvestedAt: date,
+        salePricePerKg: 2.5,
       );
       const settings = FarmSettings(
         ownerName: 'مزارع تجريبي',
@@ -42,22 +43,20 @@ void main() {
       await store.saveRecord(record);
       await store.saveSettings(settings);
       await store.saveExpense(expense);
-      await store.saveHarvestSalePrices({record.id: 2.5});
 
       final loadedRecords = await store.readRecords();
       final loadedSettings = await store.readSettings();
       final loadedExpenses = await store.readExpenses();
-      final loadedSalePrices = await store.readHarvestSalePrices();
 
       expect(loadedRecords, hasLength(1));
       expect(loadedRecords.single.crop, 'قمح');
       expect(loadedRecords.single.calculation.dueKg, 50);
+      expect(loadedRecords.single.salePricePerKg, 2.5);
       expect(loadedSettings.farmName, 'مزرعتي');
       expect(loadedSettings.rules.thresholdKg, 700);
       expect(loadedSettings.remindersEnabled, isFalse);
       expect(loadedExpenses.single.amount, 125);
       expect(loadedExpenses.single.category, FarmExpenseCategory.seeds);
-      expect(loadedSalePrices, {record.id: 2.5});
 
       await store.deleteExpense(expense.id);
       expect(await store.readExpenses(), isEmpty);

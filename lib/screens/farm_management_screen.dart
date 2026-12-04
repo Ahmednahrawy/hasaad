@@ -8,20 +8,15 @@ class FarmManagementScreen extends StatefulWidget {
   const FarmManagementScreen({
     required this.records,
     required this.expenses,
-    required this.salePrices,
     required this.onSaveExpense,
     required this.onDeleteExpense,
-    required this.onSaveSalePrices,
     super.key,
   });
 
   final List<HarvestRecord> records;
   final List<FarmExpense> expenses;
-  final Map<String, double> salePrices;
   final Future<void> Function(FarmExpense expense) onSaveExpense;
   final Future<void> Function(String id) onDeleteExpense;
-  final Future<void> Function(Map<String, double> salePrices)
-  onSaveSalePrices;
 
   @override
   State<FarmManagementScreen> createState() => _FarmManagementScreenState();
@@ -30,17 +25,9 @@ class FarmManagementScreen extends StatefulWidget {
 class _FarmManagementScreenState extends State<FarmManagementScreen> {
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
-  late final Map<String, double> _salePrices;
   FarmExpenseCategory _category = FarmExpenseCategory.labor;
   FarmExpenseNature _nature = FarmExpenseNature.fixed;
   bool _savingExpense = false;
-  bool _savingSalePrices = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _salePrices = Map<String, double>.of(widget.salePrices);
-  }
 
   @override
   void dispose() {
@@ -52,8 +39,7 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
   double get _totalRevenue => widget.records.fold<double>(
     0,
     (total, record) =>
-        total +
-        record.calculation.totalKg * (_salePrices[record.id] ?? 0),
+        total + record.calculation.totalKg * (record.salePricePerKg ?? 0),
   );
 
   double get _totalExpenses => widget.expenses.fold<double>(
@@ -66,38 +52,6 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
       .fold<double>(0, (total, expense) => total + expense.amount);
 
   double get _otherExpenses => _totalExpenses - _fixedExpenses;
-
-  void _updateSalePrice(String recordId, String value) {
-    final parsed = parseLocalizedNumber(value);
-    setState(() {
-      if (value.trim().isEmpty ||
-          parsed == null ||
-          !parsed.isFinite ||
-          parsed < 0) {
-        _salePrices.remove(recordId);
-      } else {
-        _salePrices[recordId] = parsed;
-      }
-    });
-  }
-
-  Future<void> _saveSalePrices() async {
-    setState(() => _savingSalePrices = true);
-    try {
-      await widget.onSaveSalePrices(Map<String, double>.of(_salePrices));
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تم حفظ أسعار البيع محلياً.')));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر حفظ أسعار البيع: $error')),
-      );
-    } finally {
-      if (mounted) setState(() => _savingSalePrices = false);
-    }
-  }
 
   Future<void> _addExpense() async {
     final amount = parseLocalizedNumber(_amountController.text);
@@ -245,7 +199,7 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
       children: [
         const SectionHeading(
           'الإيرادات حسب سجل الحصاد',
-          subtitle: 'أدخل سعر كل سجل على حدة لمراعاة تغيّر الأسعار',
+          subtitle: 'كل سجل يُحسب بسعر البيع المحفوظ له',
           icon: Icons.trending_up,
         ),
         const SizedBox(height: 12),
@@ -283,30 +237,27 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
                           ],
                         ),
                       ),
-                      SizedBox(
-                        width: 168,
-                        child: TextFormField(
-                          key: ValueKey('sale-price-${record.id}'),
-                          initialValue: _salePrices[record.id] == null
-                              ? ''
-                              : formatAmount(_salePrices[record.id]!),
-                          onChanged: (value) =>
-                              _updateSalePrice(record.id, value),
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            record.salePricePerKg == null
+                                ? 'السعر غير محدد'
+                                : '${formatAmount(record.salePricePerKg!)} / كجم',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          decoration: const InputDecoration(
-                            labelText: 'سعر البيع لكل كجم',
-                            isDense: true,
+                          const Text(
+                            'سعر البيع',
+                            style: TextStyle(color: hasadMuted, fontSize: 11),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      'إيراد هذا السجل: ${_money(record.calculation.totalKg * (_salePrices[record.id] ?? 0))}',
+                      'إيراد هذا السجل: ${_money(record.calculation.totalKg * (record.salePricePerKg ?? 0))}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: hasadGreen,
                       ),
@@ -315,11 +266,6 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
                 ],
               ),
             ),
-          ),
-          PrimaryAction(
-            label: _savingSalePrices ? 'جارٍ الحفظ…' : 'حفظ أسعار البيع',
-            icon: Icons.save_outlined,
-            onPressed: _savingSalePrices ? null : _saveSalePrices,
           ),
         ],
       ],
