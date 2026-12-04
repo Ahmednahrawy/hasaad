@@ -1,30 +1,42 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hasaad/hasad_app.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:hasaad/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('calculator saves a harvest record and opens its history', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const HasadApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('حاسبة زكاة المحصول'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '1000');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('حفظ الحساب في سجلي'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('حفظ الحساب في سجلي'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('محاصيلي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('قمح'), findsOneWidget);
+    expect(find.text('50 كجم'), findsOneWidget);
+
+    await tester.tap(find.text('عرض الإيصال المعلوماتي'));
+    await tester.pumpAndSettle();
+    expect(find.text('إيصال حساب الزكاة'), findsOneWidget);
+    expect(find.textContaining('غير رسمي'), findsOneWidget);
   });
 }

@@ -1,0 +1,45 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hasaad/models/zakat_models.dart';
+import 'package:hasaad/services/local_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('persists harvest records and farm settings locally', () async {
+    final store = await LocalStore.open();
+    final date = DateTime(2026, 8, 15);
+    final record = HarvestRecord.create(
+      crop: 'قمح',
+      amount: 1000,
+      unit: WeightUnit.kilogram,
+      irrigation: IrrigationMethod.machine,
+      rules: const ZakatRules(),
+      harvestedAt: date,
+    );
+    const settings = FarmSettings(
+      ownerName: 'مزارع تجريبي',
+      farmName: 'مزرعتي',
+      region: 'القصيم',
+      rules: ZakatRules(thresholdKg: 700),
+      remindersEnabled: false,
+    );
+
+    await store.saveRecord(record);
+    await store.saveSettings(settings);
+
+    final loadedRecords = await store.readRecords();
+    final loadedSettings = await store.readSettings();
+
+    expect(loadedRecords, hasLength(1));
+    expect(loadedRecords.single.crop, 'قمح');
+    expect(loadedRecords.single.calculation.dueKg, 50);
+    expect(loadedSettings.farmName, 'مزرعتي');
+    expect(loadedSettings.rules.thresholdKg, 700);
+    expect(loadedSettings.remindersEnabled, isFalse);
+  });
+}

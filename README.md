@@ -1,17 +1,25 @@
-# hasaad
+# حصاد — حاسبة زكاة الزروع
 
-A new Flutter project.
+تطبيق Flutter عربي باتجاه RTL لإدارة تقديرات زكاة المحاصيل، وسجل المحاصيل، ومتابعة مواسم الحصاد، وإعداد إيصال PDF معلوماتي.
 
-## Getting Started
+## تشغيل التطبيق
 
-This project is a starting point for a Flutter application.
+```shell
+flutter pub get
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
+## الوظائف
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- حساب تقديري حسب المحصول والوزن وطريقة السقي.
+- تحويل تقريبي بين الكيلوجرام والوسق، مع عرض تفاصيل النصاب والنسبة.
+- حفظ السجلات وبيانات المزرعة محلياً على الجهاز.
+- تذكيرات مواسم داخل التطبيق، وصفحة إرشادية، وتخطيط للتوزيع.
+- معاينة إيصال معلوماتي ومشاركته كملف PDF.
+- الخط العربي مضمّن محلياً، بما في ذلك خط الإيصال، ويعمل دون تنزيل خطوط وقت التشغيل.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+ملفات HTML ولقطات Stitch الأصلية موجودة في `assets/stitch_reference/` للمقارنة، وليست ملفات تشغيلية أو مضمنة في التطبيق.
+
+## تنبيه حول المحتوى
+
+القيم الافتراضية (٦٥٣ كجم، و١٠٪ و٥٪ و٧٫٥٪) تقديرات مرجعية مأخوذة من التصميم وقابلة للتعديل. لا يقدم التطبيق فتوى ولا يتصل بجهة حكومية أو جهة دفع، كما أن الإيصال لا يثبت الدفع أو الإخراج. يُرجى مراجعة جهة علمية موثوقة للحالة الخاصة.
